@@ -264,7 +264,7 @@ async function publishRequest(interaction) {
   const embed = new EmbedBuilder()
     .setTitle(`🚘・Prośba o moda: ${modName}`)
     .setDescription(description)
-    .setColor(Colors.Yellow)
+    .setColor(Colors.DarkBlue)
     .addFields(
       { name: "Twórca", value: creator, inline: true },
       { name: "Link do moda / źródła", value: link, inline: false },
