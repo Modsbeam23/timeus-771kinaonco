@@ -38,10 +38,12 @@ async function setupBotRole(guild) {
     PermissionFlagsBits.Speak,
   ];
 
-  let role = guild.roles.cache.find((item) => item.name === "🤖 ModsL Bot");
+  let role = guild.roles.cache.find((item) =>
+    item.name === "🤖 BeamBestLeaks" || item.name === "🤖 ModsL Bot"
+  );
   if (!role) {
     role = await guild.roles.create({
-      name: "🤖 ModsL Bot",
+      name: "🤖 BeamBestLeaks",
       color: Colors.DarkBlue,
       hoist: true,
       permissions,
@@ -49,7 +51,7 @@ async function setupBotRole(guild) {
     });
   } else {
     await role.edit(
-      { color: Colors.DarkBlue, hoist: true, permissions },
+      { name: "🤖 BeamBestLeaks", color: Colors.DarkBlue, hoist: true, permissions },
       "ModsL bot role setup"
     );
   }
@@ -252,7 +254,7 @@ async function publishTikTok(interaction, description, tiktokUrl) {
 }
 
 client.once("clientReady", () => {
-  console.log(`ModsL is online as ${client.user.tag}`);
+  console.log(`BeamBestLeaks is online as ${client.user.tag}`);
 });
 
 client.on("interactionCreate", async (interaction) => {
@@ -262,7 +264,7 @@ client.on("interactionCreate", async (interaction) => {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const role = await setupBotRole(interaction.guild);
         await interaction.editReply({
-          content: `Created and assigned ${role} to ModsL. No server channels or community roles were changed.`,
+          content: `Created and assigned ${role} to BeamBestLeaks. No server channels or community roles were changed.`,
         });
       }
 
@@ -307,14 +309,14 @@ client.on("interactionCreate", async (interaction) => {
           .setTitle(interaction.options.getString("title", true))
           .setDescription(interaction.options.getString("message", true))
           .setColor(Colors.Red)
-          .setAuthor({ name: "ModsL Announcement" })
+          .setAuthor({ name: "BeamBestLeaks Announcement" })
           .setTimestamp();
         await channel.send({ embeds: [embed] });
         await interaction.reply({ content: `Announcement sent to ${channel}.`, flags: MessageFlags.Ephemeral });
       }
 
       if (interaction.commandName === "health") {
-        await interaction.reply({ content: "ModsL is online.", flags: MessageFlags.Ephemeral });
+        await interaction.reply({ content: "BeamBestLeaks is online.", flags: MessageFlags.Ephemeral });
       }
     }
 
