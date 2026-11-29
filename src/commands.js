@@ -23,6 +23,13 @@ export const commands = [
     .addStringOption((option) =>
       option.setName("description").setDescription("Short description").setRequired(false)
     )
+    .addStringOption((option) =>
+      option
+        .setName("tworca")
+        .setDescription("Nazwa twórcy moda")
+        .setMaxLength(100)
+        .setRequired(false)
+    )
     .addAttachmentOption((option) =>
       option.setName("image").setDescription("Mod preview image").setRequired(false)
     )
@@ -83,12 +90,20 @@ export function submitModModal() {
     .setPlaceholder("https://example.com/mod-preview.jpg")
     .setStyle(TextInputStyle.Short)
     .setRequired(false);
+  const creator = new TextInputBuilder()
+    .setCustomId("mod_creator")
+    .setLabel("Nazwa twórcy moda")
+    .setPlaceholder("Nieznany")
+    .setStyle(TextInputStyle.Short)
+    .setMaxLength(100)
+    .setRequired(false);
 
   return modal.addComponents(
     new ActionRowBuilder().addComponents(name),
     new ActionRowBuilder().addComponents(link),
     new ActionRowBuilder().addComponents(description),
-    new ActionRowBuilder().addComponents(imageUrl)
+    new ActionRowBuilder().addComponents(imageUrl),
+    new ActionRowBuilder().addComponents(creator)
   );
 }
 

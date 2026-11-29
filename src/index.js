@@ -55,7 +55,15 @@ function isStaffMember(interaction) {
   );
 }
 
-async function publishMod(interaction, name, link, description, imageUrl = null, selectedChannel = null) {
+async function publishMod(
+  interaction,
+  name,
+  link,
+  description,
+  imageUrl = null,
+  selectedChannel = null,
+  creator = "Nieznany"
+) {
   if (!isStaffMember(interaction)) {
     await interaction.reply({
       content: "Only Owner, Admin and Moderator roles can submit mods to #leaks.",
@@ -106,6 +114,7 @@ async function publishMod(interaction, name, link, description, imageUrl = null,
     .setURL(link)
     .addFields(
       { name: "🔗 Link do moda", value: `[Zobacz szczegóły moda](${link})`, inline: true },
+      { name: "👤 Twórca moda", value: creator.trim() || "Nieznany", inline: true },
       { name: "📨 Dodane przez", value: `${interaction.user}`, inline: true }
     )
     .setFooter({ text: "BeamBestLeaks  •  Auta i mody  •  ❤️ Polub  /  👎 Oceń" })
@@ -315,7 +324,8 @@ client.on("interactionCreate", async (interaction) => {
           interaction.options.getString("link", true),
           interaction.options.getString("description") ?? "",
           imageUrl,
-          interaction.options.getChannel("kanal")
+          interaction.options.getChannel("kanal"),
+          interaction.options.getString("tworca") ?? "Nieznany"
         );
       }
 
@@ -363,7 +373,9 @@ client.on("interactionCreate", async (interaction) => {
           interaction.fields.getTextInputValue("mod_name"),
           interaction.fields.getTextInputValue("mod_link"),
           interaction.fields.getTextInputValue("mod_description"),
-          interaction.fields.getTextInputValue("mod_image") || null
+          interaction.fields.getTextInputValue("mod_image") || null,
+          null,
+          interaction.fields.getTextInputValue("mod_creator") || "Nieznany"
         );
       }
       if (interaction.customId === "beam_request_modal") {
