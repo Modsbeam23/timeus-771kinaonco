@@ -9,11 +9,6 @@ import {
 
 export const commands = [
   new SlashCommandBuilder()
-    .setName("setup-bot-role")
-    .setDescription("Create and assign the ModsL Bot role")
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles),
-
-  new SlashCommandBuilder()
     .setName("submit-mod")
     .setDescription("Submit a BeamNG mod or leak link")
     .addStringOption((option) =>
@@ -30,32 +25,9 @@ export const commands = [
     ),
 
   new SlashCommandBuilder()
-    .setName("request-mod")
-    .setDescription("Request a specific BeamNG mod")
-    .addStringOption((option) =>
-      option.setName("name").setDescription("Mod or vehicle name").setRequired(true)
-    )
-    .addStringOption((option) =>
-      option.setName("details").setDescription("Additional details").setRequired(false)
-    ),
-
-  new SlashCommandBuilder()
-    .setName("nowy-tiktok")
-    .setDescription("Opublikuj TikToka z opisem i podglądem")
-    .addStringOption((option) =>
-      option
-        .setName("opis")
-        .setDescription("Opis posta TikTok")
-        .setMaxLength(1000)
-        .setRequired(true)
-    )
-    .addStringOption((option) =>
-      option
-        .setName("link")
-        .setDescription("Link do filmu TikTok")
-        .setMaxLength(500)
-        .setRequired(true)
-    ),
+    .setName("test")
+    .setDescription("Post the mod request form panel")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
 
   new SlashCommandBuilder()
     .setName("announce")
@@ -112,24 +84,47 @@ export function submitModModal() {
 
 export function requestModModal() {
   const modal = new ModalBuilder()
-    .setCustomId("modsl_request_modal")
-    .setTitle("Request a BeamNG Mod");
+    .setCustomId("beam_request_modal")
+    .setTitle("BeamNG Mod Request");
 
   const name = new TextInputBuilder()
-    .setCustomId("request_name")
-    .setLabel("Mod or vehicle name")
+    .setCustomId("request_mod_name")
+    .setLabel("Mod name")
     .setStyle(TextInputStyle.Short)
     .setMaxLength(100)
     .setRequired(true);
+  const creator = new TextInputBuilder()
+    .setCustomId("request_creator")
+    .setLabel("Original creator")
+    .setMaxLength(100)
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true);
+  const link = new TextInputBuilder()
+    .setCustomId("request_link")
+    .setLabel("Mod/source link (https://)")
+    .setMaxLength(500)
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true);
+  const image = new TextInputBuilder()
+    .setCustomId("request_image")
+    .setLabel("Image URL (https://)")
+    .setMaxLength(500)
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true);
   const details = new TextInputBuilder()
-    .setCustomId("request_details")
-    .setLabel("Details / budget / source")
+    .setCustomId("request_description")
+    .setLabel("Detailed request (min. 80 characters)")
     .setStyle(TextInputStyle.Paragraph)
     .setMaxLength(1000)
-    .setRequired(false);
+    .setMinLength(80)
+    .setPlaceholder("Include the vehicle/mod version, features, references and other useful details.")
+    .setRequired(true);
 
   return modal.addComponents(
     new ActionRowBuilder().addComponents(name),
+    new ActionRowBuilder().addComponents(creator),
+    new ActionRowBuilder().addComponents(link),
+    new ActionRowBuilder().addComponents(image),
     new ActionRowBuilder().addComponents(details)
   );
 }

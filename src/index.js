@@ -4,6 +4,9 @@ import {
   GatewayIntentBits,
   Partials,
   EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   PermissionFlagsBits,
   Colors,
   MessageFlags,
@@ -22,47 +25,7 @@ const client = new Client({
   partials: [Partials.Channel],
 });
 
-async function setupBotRole(guild) {
-  await guild.roles.fetch();
-  const permissions = [
-    PermissionFlagsBits.ManageRoles,
-    PermissionFlagsBits.ManageChannels,
-    PermissionFlagsBits.ManageMessages,
-    PermissionFlagsBits.ViewChannel,
-    PermissionFlagsBits.ReadMessageHistory,
-    PermissionFlagsBits.SendMessages,
-    PermissionFlagsBits.AddReactions,
-    PermissionFlagsBits.EmbedLinks,
-    PermissionFlagsBits.AttachFiles,
-    PermissionFlagsBits.Connect,
-    PermissionFlagsBits.Speak,
-  ];
-
-  let role = guild.roles.cache.find((item) =>
-    item.name === "🤖 BeamBestLeaks" || item.name === "🤖 ModsL Bot"
-  );
-  if (!role) {
-    role = await guild.roles.create({
-      name: "🤖 BeamBestLeaks",
-      color: Colors.DarkBlue,
-      hoist: true,
-      permissions,
-      reason: "ModsL bot role setup",
-    });
-  } else {
-    await role.edit(
-      { name: "🤖 BeamBestLeaks", color: Colors.DarkBlue, hoist: true, permissions },
-      "ModsL bot role setup"
-    );
-  }
-
-  const botMember = await guild.members.fetch(guild.client.user.id);
-  if (!botMember.roles.cache.has(role.id)) {
-    await botMember.roles.add(role, "Assign ModsL bot role");
-  }
-
-  return role;
-}
+const MOD_REQUEST_CHANNEL_ID = "1574745839283343421";
 
 function validHttpUrl(value) {
   try {
@@ -70,38 +33,6 @@ function validHttpUrl(value) {
     return url.protocol === "http:" || url.protocol === "https:";
   } catch {
     return false;
-  }
-}
-
-function isTikTokUrl(value) {
-  try {
-    const url = new URL(value);
-    return (
-      (url.protocol === "http:" || url.protocol === "https:") &&
-      (url.hostname === "tiktok.com" || url.hostname.endsWith(".tiktok.com"))
-    );
-  } catch {
-    return false;
-  }
-}
-
-async function fetchTikTokThumbnail(tiktokUrl) {
-  try {
-    const endpoint = new URL("https://www.tiktok.com/oembed");
-    endpoint.searchParams.set("url", tiktokUrl);
-    const response = await fetch(endpoint, { signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) {
-      console.warn(`TikTok oEmbed returned HTTP ${response.status}.`);
-      return null;
-    }
-
-    const metadata = await response.json();
-    return typeof metadata.thumbnail_url === "string" && validHttpUrl(metadata.thumbnail_url)
-      ? metadata.thumbnail_url
-      : null;
-  } catch (error) {
-    console.warn("Could not retrieve TikTok preview metadata:", error);
-    return null;
   }
 }
 
@@ -198,58 +129,101 @@ async function publishMod(interaction, name, link, description, imageUrl = null)
   });
 }
 
-async function publishRequest(interaction, name, details) {
-  const target = findChannel(interaction.guild, "leak-request") ?? interaction.channel;
+async function postModRequestPanel(interaction) {
+  const target = await interaction.guild.channels.fetch(MOD_REQUEST_CHANNEL_ID);
+  if (!target?.isTextBased()) {
+    await interaction.reply({
+      content: "The configured mod request channel is missing or is not a text channel.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  const panel = {
+    embeds: [
+      new EmbedBuilder()
+        .setTitle("🎰 Request a BeamNG Mod")
+        .setDescription("Click the button and complete every field. Include detailed information so the request can be reviewed.")
+        .setColor(Colors.DarkBlue),
+    ],
+    components: [
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId("beam_request_open")
+          .setLabel("Request a mod")
+          .setStyle(ButtonStyle.Primary)
+      ),
+    ],
+  };
+
+  const recentMessages = await target.messages.fetch({ limit: 50 });
+  const existingPanel = recentMessages.find((message) =>
+    message.author.id === client.user.id &&
+    message.components.some((row) =>
+      row.components.some((component) => component.customId === "beam_request_open")
+    )
+  );
+
+  if (existingPanel) {
+    await existingPanel.edit(panel);
+  } else {
+    await target.send(panel);
+  }
+
+  await interaction.reply({
+    content: `Mod request form panel is ready in ${target}.`,
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+async function publishRequest(interaction) {
+  const modName = interaction.fields.getTextInputValue("request_mod_name").trim();
+  const creator = interaction.fields.getTextInputValue("request_creator").trim();
+  const link = interaction.fields.getTextInputValue("request_link").trim();
+  const imageUrl = interaction.fields.getTextInputValue("request_image").trim();
+  const description = interaction.fields.getTextInputValue("request_description").trim();
+
+  if (!validHttpUrl(link) || !validHttpUrl(imageUrl)) {
+    await interaction.reply({
+      content: "The mod link and image must both be valid http:// or https:// URLs. Please open the form and try again.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  if (description.length < 80) {
+    await interaction.reply({
+      content: "Please provide at least 80 characters of useful mod details, then submit the form again.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  const target = await interaction.guild.channels.fetch(MOD_REQUEST_CHANNEL_ID);
+  if (!target?.isTextBased()) {
+    await interaction.reply({
+      content: "The mod request channel is missing or is not a text channel.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
   const embed = new EmbedBuilder()
-    .setTitle(`Request: ${name}`)
-    .setDescription(details || "No additional details provided.")
+    .setTitle(`Mod Request: ${modName}`)
+    .setDescription(description)
     .setColor(Colors.Yellow)
-    .addFields({ name: "Requested by", value: `${interaction.user}`, inline: true })
+    .addFields(
+      { name: "Creator", value: creator, inline: true },
+      { name: "Mod link", value: link, inline: false },
+      { name: "Requested by", value: `${interaction.user}`, inline: true }
+    )
+    .setImage(imageUrl)
     .setTimestamp();
 
   await target.send({ embeds: [embed] });
   await interaction.reply({
     content: `Request posted in ${target}.`,
     flags: MessageFlags.Ephemeral,
-  });
-}
-
-async function publishTikTok(interaction, description, tiktokUrl) {
-  if (!isStaffMember(interaction)) {
-    await interaction.reply({
-      content: "Tylko Owner, Admin lub Moderator może publikować TikToki.",
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
-  }
-
-  if (!isTikTokUrl(tiktokUrl)) {
-    await interaction.reply({
-      content: "Podaj prawidłowy link do TikToka (domena tiktok.com).",
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
-  }
-
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const thumbnailUrl = await fetchTikTokThumbnail(tiktokUrl);
-  const embed = new EmbedBuilder()
-    .setTitle("Nowy TikTok")
-    .setDescription(description)
-    .setURL(tiktokUrl)
-    .setColor(Colors.DarkBlue)
-    .addFields({ name: "Obejrzyj na TikToku", value: tiktokUrl })
-    .setTimestamp();
-
-  if (thumbnailUrl) {
-    embed.setImage(thumbnailUrl);
-  }
-
-  await interaction.channel.send({ embeds: [embed] });
-  await interaction.editReply({
-    content: thumbnailUrl
-      ? "Opublikowano TikToka z podglądem grafiki."
-      : "Opublikowano TikToka z opisem i linkiem. TikTok nie udostępnił miniatury dla tego filmu.",
   });
 }
 
@@ -260,12 +234,8 @@ client.once("clientReady", () => {
 client.on("interactionCreate", async (interaction) => {
   try {
     if (interaction.isChatInputCommand()) {
-      if (interaction.commandName === "setup-bot-role") {
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-        const role = await setupBotRole(interaction.guild);
-        await interaction.editReply({
-          content: `Created and assigned ${role} to BeamBestLeaks. No server channels or community roles were changed.`,
-        });
+      if (interaction.commandName === "test") {
+        await postModRequestPanel(interaction);
       }
 
       if (interaction.commandName === "submit-mod") {
@@ -280,22 +250,6 @@ client.on("interactionCreate", async (interaction) => {
           interaction.options.getString("link", true),
           interaction.options.getString("description") ?? "",
           imageUrl
-        );
-      }
-
-      if (interaction.commandName === "request-mod") {
-        await publishRequest(
-          interaction,
-          interaction.options.getString("name", true),
-          interaction.options.getString("details") ?? ""
-        );
-      }
-
-      if (interaction.commandName === "nowy-tiktok") {
-        await publishTikTok(
-          interaction,
-          interaction.options.getString("opis", true),
-          interaction.options.getString("link", true)
         );
       }
 
@@ -331,7 +285,7 @@ client.on("interactionCreate", async (interaction) => {
         }
         await interaction.showModal(submitModModal());
       }
-      if (interaction.customId === "modsl_request") {
+      if (interaction.customId === "beam_request_open") {
         await interaction.showModal(requestModModal());
       }
     }
@@ -346,12 +300,8 @@ client.on("interactionCreate", async (interaction) => {
           interaction.fields.getTextInputValue("mod_image") || null
         );
       }
-      if (interaction.customId === "modsl_request_modal") {
-        await publishRequest(
-          interaction,
-          interaction.fields.getTextInputValue("request_name"),
-          interaction.fields.getTextInputValue("request_details")
-        );
+      if (interaction.customId === "beam_request_modal") {
+        await publishRequest(interaction);
       }
     }
   } catch (error) {
