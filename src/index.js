@@ -71,6 +71,38 @@ function validHttpUrl(value) {
   }
 }
 
+function isTikTokUrl(value) {
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      (url.hostname === "tiktok.com" || url.hostname.endsWith(".tiktok.com"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function fetchTikTokThumbnail(tiktokUrl) {
+  try {
+    const endpoint = new URL("https://www.tiktok.com/oembed");
+    endpoint.searchParams.set("url", tiktokUrl);
+    const response = await fetch(endpoint, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) {
+      console.warn(`TikTok oEmbed returned HTTP ${response.status}.`);
+      return null;
+    }
+
+    const metadata = await response.json();
+    return typeof metadata.thumbnail_url === "string" && validHttpUrl(metadata.thumbnail_url)
+      ? metadata.thumbnail_url
+      : null;
+  } catch (error) {
+    console.warn("Could not retrieve TikTok preview metadata:", error);
+    return null;
+  }
+}
+
 function findChannel(guild, name) {
   return guild.channels.cache.find(
     (channel) =>
@@ -180,6 +212,45 @@ async function publishRequest(interaction, name, details) {
   });
 }
 
+async function publishTikTok(interaction, description, tiktokUrl) {
+  if (!isStaffMember(interaction)) {
+    await interaction.reply({
+      content: "Tylko Owner, Admin lub Moderator może publikować TikToki.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  if (!isTikTokUrl(tiktokUrl)) {
+    await interaction.reply({
+      content: "Podaj prawidłowy link do TikToka (domena tiktok.com).",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const thumbnailUrl = await fetchTikTokThumbnail(tiktokUrl);
+  const embed = new EmbedBuilder()
+    .setTitle("Nowy TikTok")
+    .setDescription(description)
+    .setURL(tiktokUrl)
+    .setColor(Colors.DarkBlue)
+    .addFields({ name: "Obejrzyj na TikToku", value: tiktokUrl })
+    .setTimestamp();
+
+  if (thumbnailUrl) {
+    embed.setImage(thumbnailUrl);
+  }
+
+  await interaction.channel.send({ embeds: [embed] });
+  await interaction.editReply({
+    content: thumbnailUrl
+      ? "Opublikowano TikToka z podglądem grafiki."
+      : "Opublikowano TikToka z opisem i linkiem. TikTok nie udostępnił miniatury dla tego filmu.",
+  });
+}
+
 client.once("clientReady", () => {
   console.log(`ModsL is online as ${client.user.tag}`);
 });
@@ -215,6 +286,14 @@ client.on("interactionCreate", async (interaction) => {
           interaction,
           interaction.options.getString("name", true),
           interaction.options.getString("details") ?? ""
+        );
+      }
+
+      if (interaction.commandName === "nowy-tiktok") {
+        await publishTikTok(
+          interaction,
+          interaction.options.getString("opis", true),
+          interaction.options.getString("link", true)
         );
       }
 

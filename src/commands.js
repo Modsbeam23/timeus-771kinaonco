@@ -40,6 +40,24 @@ export const commands = [
     ),
 
   new SlashCommandBuilder()
+    .setName("nowy-tiktok")
+    .setDescription("Opublikuj TikToka z opisem i podglądem")
+    .addStringOption((option) =>
+      option
+        .setName("opis")
+        .setDescription("Opis posta TikTok")
+        .setMaxLength(1000)
+        .setRequired(true)
+    )
+    .addStringOption((option) =>
+      option
+        .setName("link")
+        .setDescription("Link do filmu TikTok")
+        .setMaxLength(500)
+        .setRequired(true)
+    ),
+
+  new SlashCommandBuilder()
     .setName("announce")
     .setDescription("Send an announcement as ModsL")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
