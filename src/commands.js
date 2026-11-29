@@ -113,10 +113,10 @@ export function requestModModal() {
     .setRequired(true);
   const details = new TextInputBuilder()
     .setCustomId("request_description")
-    .setLabel("Szczegóły prośby (minimum 80 znaków)")
+    .setLabel("Szczegóły prośby (minimum 20 znaków)")
     .setStyle(TextInputStyle.Paragraph)
     .setMaxLength(1000)
-    .setMinLength(80)
+    .setMinLength(20)
     .setPlaceholder("Podaj wersję, pojazd, funkcje, referencje i inne ważne szczegóły.")
     .setRequired(true);
 

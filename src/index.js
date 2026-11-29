@@ -159,7 +159,7 @@ async function postModRequestPanel(interaction) {
               "• twórcę (jeśli nieznany, wpisz **Nieznany**)",
               "• działający link do moda lub źródła",
               "• link do zdjęcia",
-              "• opis prośby — **minimum 80 znaków**",
+              "• opis prośby — **minimum 20 znaków**",
             ].join("\n"),
           },
           {
@@ -219,9 +219,9 @@ async function publishRequest(interaction) {
     return;
   }
 
-  if (description.length < 80) {
+  if (description.length < 20) {
     await interaction.reply({
-      content: "Dodaj więcej szczegółów — opis musi mieć co najmniej 80 znaków. Otwórz formularz i spróbuj ponownie.",
+      content: "Dodaj więcej szczegółów — opis musi mieć co najmniej 20 znaków. Otwórz formularz i spróbuj ponownie.",
       flags: MessageFlags.Ephemeral,
     });
     return;
