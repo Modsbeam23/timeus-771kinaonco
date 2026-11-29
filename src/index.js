@@ -133,7 +133,7 @@ async function postModRequestPanel(interaction) {
   const target = await interaction.guild.channels.fetch(MOD_REQUEST_CHANNEL_ID);
   if (!target?.isTextBased()) {
     await interaction.reply({
-      content: "The configured mod request channel is missing or is not a text channel.",
+      content: "Nie znaleziono skonfigurowanego kanału próśb o mody albo nie jest to kanał tekstowy.",
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -142,15 +142,43 @@ async function postModRequestPanel(interaction) {
   const panel = {
     embeds: [
       new EmbedBuilder()
-        .setTitle("🎰 Request a BeamNG Mod")
-        .setDescription("Click the button and complete every field. Include detailed information so the request can be reviewed.")
-        .setColor(Colors.DarkBlue),
+        .setColor(Colors.DarkBlue)
+        .setAuthor({
+          name: "BeamBestLeaks • Centrum próśb",
+          iconURL: client.user.displayAvatarURL(),
+        })
+        .setTitle("🎰・Szukasz moda do BeamNG?")
+        .setDescription(
+          "Masz pomysł na pojazd lub dodatek, którego brakuje? Złóż dokładną prośbę, a społeczność będzie mogła ją sprawdzić."
+        )
+        .addFields(
+          {
+            name: "📝 Co przygotować",
+            value: [
+              "• nazwę moda lub pojazdu",
+              "• twórcę (jeśli nieznany, wpisz **Nieznany**)",
+              "• działający link do moda lub źródła",
+              "• link do zdjęcia",
+              "• opis prośby — **minimum 80 znaków**",
+            ].join("\n"),
+          },
+          {
+            name: "📨 Jak wysłać prośbę",
+            value: "Kliknij **Złóż prośbę** i uzupełnij wszystkie pola. Linki muszą zaczynać się od `https://` lub `http://`, a szczegółowy opis jest wymagany.",
+          },
+          {
+            name: "📍 Gdzie pojawi się zgłoszenie?",
+            value: "Poprawnie wysłana prośba zostanie opublikowana na tym kanale.",
+          }
+        )
+        .setFooter({ text: "BeamBestLeaks • Podaj prawdziwe linki i konkretne informacje" })
+        .setTimestamp(),
     ],
     components: [
       new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setCustomId("beam_request_open")
-          .setLabel("Request a mod")
+          .setLabel("Złóż prośbę")
           .setStyle(ButtonStyle.Primary)
       ),
     ],
@@ -171,7 +199,7 @@ async function postModRequestPanel(interaction) {
   }
 
   await interaction.reply({
-    content: `Mod request form panel is ready in ${target}.`,
+    content: `Panel próśb o mody został opublikowany lub odświeżony na kanale ${target}.`,
     flags: MessageFlags.Ephemeral,
   });
 }
@@ -185,7 +213,7 @@ async function publishRequest(interaction) {
 
   if (!validHttpUrl(link) || !validHttpUrl(imageUrl)) {
     await interaction.reply({
-      content: "The mod link and image must both be valid http:// or https:// URLs. Please open the form and try again.",
+      content: "Link do moda i zdjęcia muszą być prawidłowymi adresami http:// lub https://. Otwórz formularz i popraw dane.",
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -193,7 +221,7 @@ async function publishRequest(interaction) {
 
   if (description.length < 80) {
     await interaction.reply({
-      content: "Please provide at least 80 characters of useful mod details, then submit the form again.",
+      content: "Dodaj więcej szczegółów — opis musi mieć co najmniej 80 znaków. Otwórz formularz i spróbuj ponownie.",
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -202,27 +230,28 @@ async function publishRequest(interaction) {
   const target = await interaction.guild.channels.fetch(MOD_REQUEST_CHANNEL_ID);
   if (!target?.isTextBased()) {
     await interaction.reply({
-      content: "The mod request channel is missing or is not a text channel.",
+      content: "Nie znaleziono kanału przeznaczonego na prośby o mody albo nie jest to kanał tekstowy.",
       flags: MessageFlags.Ephemeral,
     });
     return;
   }
 
   const embed = new EmbedBuilder()
-    .setTitle(`Mod Request: ${modName}`)
+    .setTitle(`🚘・Prośba o moda: ${modName}`)
     .setDescription(description)
     .setColor(Colors.Yellow)
     .addFields(
-      { name: "Creator", value: creator, inline: true },
-      { name: "Mod link", value: link, inline: false },
-      { name: "Requested by", value: `${interaction.user}`, inline: true }
+      { name: "Twórca", value: creator, inline: true },
+      { name: "Link do moda / źródła", value: link, inline: false },
+      { name: "Zgłaszający", value: `${interaction.user}`, inline: true }
     )
+    .setFooter({ text: "BeamBestLeaks • Prośby o mody" })
     .setImage(imageUrl)
     .setTimestamp();
 
   await target.send({ embeds: [embed] });
   await interaction.reply({
-    content: `Request posted in ${target}.`,
+    content: `Twoja prośba została opublikowana na kanale ${target}.`,
     flags: MessageFlags.Ephemeral,
   });
 }

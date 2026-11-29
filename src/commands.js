@@ -26,7 +26,7 @@ export const commands = [
 
   new SlashCommandBuilder()
     .setName("test")
-    .setDescription("Post the mod request form panel")
+    .setDescription("Wyślij lub odśwież panel próśb o mody")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
 
   new SlashCommandBuilder()
@@ -85,39 +85,39 @@ export function submitModModal() {
 export function requestModModal() {
   const modal = new ModalBuilder()
     .setCustomId("beam_request_modal")
-    .setTitle("BeamNG Mod Request");
+    .setTitle("Prośba o moda do BeamNG");
 
   const name = new TextInputBuilder()
     .setCustomId("request_mod_name")
-    .setLabel("Mod name")
+    .setLabel("Nazwa moda lub pojazdu")
     .setStyle(TextInputStyle.Short)
     .setMaxLength(100)
     .setRequired(true);
   const creator = new TextInputBuilder()
     .setCustomId("request_creator")
-    .setLabel("Original creator")
+    .setLabel("Twórca moda (wpisz Nieznany, jeśli brak)")
     .setMaxLength(100)
     .setStyle(TextInputStyle.Short)
     .setRequired(true);
   const link = new TextInputBuilder()
     .setCustomId("request_link")
-    .setLabel("Mod/source link (https://)")
+    .setLabel("Link do moda lub źródła")
     .setMaxLength(500)
     .setStyle(TextInputStyle.Short)
     .setRequired(true);
   const image = new TextInputBuilder()
     .setCustomId("request_image")
-    .setLabel("Image URL (https://)")
+    .setLabel("Link do zdjęcia moda")
     .setMaxLength(500)
     .setStyle(TextInputStyle.Short)
     .setRequired(true);
   const details = new TextInputBuilder()
     .setCustomId("request_description")
-    .setLabel("Detailed request (min. 80 characters)")
+    .setLabel("Szczegóły prośby (minimum 80 znaków)")
     .setStyle(TextInputStyle.Paragraph)
     .setMaxLength(1000)
     .setMinLength(80)
-    .setPlaceholder("Include the vehicle/mod version, features, references and other useful details.")
+    .setPlaceholder("Podaj wersję, pojazd, funkcje, referencje i inne ważne szczegóły.")
     .setRequired(true);
 
   return modal.addComponents(
