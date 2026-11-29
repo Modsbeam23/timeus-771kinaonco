@@ -1,4 +1,5 @@
 import {
+  ChannelType,
   PermissionFlagsBits,
   SlashCommandBuilder,
   ModalBuilder,
@@ -12,7 +13,7 @@ import {
 export const commands = [
   new SlashCommandBuilder()
     .setName("submit-mod")
-    .setDescription("Submit a BeamNG mod or leak link")
+    .setDescription("Publish a BeamNG mod to a selected channel")
     .addStringOption((option) =>
       option.setName("name").setDescription("Mod name").setRequired(true)
     )
@@ -24,6 +25,13 @@ export const commands = [
     )
     .addAttachmentOption((option) =>
       option.setName("image").setDescription("Mod preview image").setRequired(false)
+    )
+    .addChannelOption((option) =>
+      option
+        .setName("kanal")
+        .setDescription("Choose a destination channel; defaults to the usual mod channel")
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+        .setRequired(false)
     ),
 
   new SlashCommandBuilder()

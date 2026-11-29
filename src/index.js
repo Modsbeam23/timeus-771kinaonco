@@ -54,7 +54,7 @@ function isStaffMember(interaction) {
   );
 }
 
-async function publishMod(interaction, name, link, description, imageUrl = null) {
+async function publishMod(interaction, name, link, description, imageUrl = null, selectedChannel = null) {
   if (!isStaffMember(interaction)) {
     await interaction.reply({
       content: "Only Owner, Admin and Moderator roles can submit mods to #leaks.",
@@ -79,7 +79,16 @@ async function publishMod(interaction, name, link, description, imageUrl = null)
     return;
   }
 
+  if (selectedChannel && (!selectedChannel.isTextBased() || selectedChannel.guildId !== interaction.guildId)) {
+    await interaction.reply({
+      content: "Wybierz tekstowy kanał z tego serwera.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
   const target =
+    selectedChannel ??
     configuredChannel ??
     findChannel(interaction.guild, "auta") ??
     findChannel(interaction.guild, "leaks") ??
@@ -303,7 +312,8 @@ client.on("interactionCreate", async (interaction) => {
           interaction.options.getString("name", true),
           interaction.options.getString("link", true),
           interaction.options.getString("description") ?? "",
-          imageUrl
+          imageUrl,
+          interaction.options.getChannel("kanal")
         );
       }
 
