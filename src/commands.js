@@ -5,6 +5,8 @@ import {
   TextInputBuilder,
   TextInputStyle,
   ActionRowBuilder,
+  FileUploadBuilder,
+  LabelBuilder,
 } from "discord.js";
 
 export const commands = [
@@ -89,42 +91,50 @@ export function requestModModal() {
 
   const name = new TextInputBuilder()
     .setCustomId("request_mod_name")
-    .setLabel("Nazwa moda lub pojazdu")
     .setStyle(TextInputStyle.Short)
     .setMaxLength(100)
     .setRequired(true);
   const creator = new TextInputBuilder()
     .setCustomId("request_creator")
-    .setLabel("Twórca moda (wpisz Nieznany, jeśli brak)")
     .setMaxLength(100)
     .setStyle(TextInputStyle.Short)
     .setRequired(true);
   const link = new TextInputBuilder()
     .setCustomId("request_link")
-    .setLabel("Link do moda lub źródła")
-    .setMaxLength(500)
-    .setStyle(TextInputStyle.Short)
-    .setRequired(true);
-  const image = new TextInputBuilder()
-    .setCustomId("request_image")
-    .setLabel("Link do zdjęcia moda")
     .setMaxLength(500)
     .setStyle(TextInputStyle.Short)
     .setRequired(true);
   const details = new TextInputBuilder()
     .setCustomId("request_description")
-    .setLabel("Szczegóły prośby (minimum 20 znaków)")
     .setStyle(TextInputStyle.Paragraph)
     .setMaxLength(1000)
     .setMinLength(20)
     .setPlaceholder("Podaj wersję, pojazd, funkcje, referencje i inne ważne szczegóły.")
     .setRequired(true);
 
-  return modal.addComponents(
-    new ActionRowBuilder().addComponents(name),
-    new ActionRowBuilder().addComponents(creator),
-    new ActionRowBuilder().addComponents(link),
-    new ActionRowBuilder().addComponents(image),
-    new ActionRowBuilder().addComponents(details)
+  return modal.addLabelComponents(
+    new LabelBuilder()
+      .setLabel("Nazwa moda lub pojazdu")
+      .setTextInputComponent(name),
+    new LabelBuilder()
+      .setLabel("Twórca moda (wpisz Nieznany, jeśli brak)")
+      .setTextInputComponent(creator),
+    new LabelBuilder()
+      .setLabel("Link do moda lub źródła")
+      .setTextInputComponent(link),
+    new LabelBuilder()
+      .setLabel("Zdjęcie moda")
+      .setDescription("Wybierz plik graficzny z urządzenia.")
+      .setFileUploadComponent(
+        new FileUploadBuilder()
+          .setCustomId("request_image")
+          .setFileTypes("image")
+          .setMinValues(1)
+          .setMaxValues(1)
+          .setRequired(true)
+      ),
+    new LabelBuilder()
+      .setLabel("Szczegóły prośby (minimum 20 znaków)")
+      .setTextInputComponent(details)
   );
 }

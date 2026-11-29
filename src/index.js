@@ -85,14 +85,19 @@ async function publishMod(interaction, name, link, description, imageUrl = null)
     findChannel(interaction.guild, "leaks") ??
     interaction.channel;
   const embed = new EmbedBuilder()
-    .setTitle(name)
-    .setDescription(description || "New BeamNG.drive mod submission.")
+    .setColor(Colors.DarkBlue)
+    .setAuthor({
+      name: "BeamBestLeaks • Nowy mod",
+      iconURL: client.user.displayAvatarURL(),
+    })
+    .setTitle(`🚘・${name}`)
+    .setDescription(description || "Nowy mod do BeamNG.drive.")
     .setURL(link)
-    .setColor(Colors.Orange)
     .addFields(
-      { name: "Download / source", value: link, inline: false },
-      { name: "Submitted by", value: `${interaction.user}`, inline: true }
+      { name: "🔗 Link do moda", value: link, inline: false },
+      { name: "📨 Opublikował", value: `${interaction.user}`, inline: true }
     )
+    .setFooter({ text: "BeamBestLeaks • Auta i mody" })
     .setTimestamp();
 
   if (imageUrl && validHttpUrl(imageUrl)) {
@@ -158,13 +163,13 @@ async function postModRequestPanel(interaction) {
               "• nazwę moda lub pojazdu",
               "• twórcę (jeśli nieznany, wpisz **Nieznany**)",
               "• działający link do moda lub źródła",
-              "• link do zdjęcia",
+              "• zdjęcie wybrane z urządzenia",
               "• opis prośby — **minimum 20 znaków**",
             ].join("\n"),
           },
           {
             name: "📨 Jak wysłać prośbę",
-            value: "Kliknij **Złóż prośbę** i uzupełnij wszystkie pola. Linki muszą zaczynać się od `https://` lub `http://`, a szczegółowy opis jest wymagany.",
+            value: "Kliknij **Złóż prośbę**, uzupełnij pola i wybierz zdjęcie z urządzenia. Link do moda musi zaczynać się od `https://` lub `http://`, a szczegółowy opis jest wymagany.",
           },
           {
             name: "📍 Gdzie pojawi się zgłoszenie?",
@@ -208,12 +213,21 @@ async function publishRequest(interaction) {
   const modName = interaction.fields.getTextInputValue("request_mod_name").trim();
   const creator = interaction.fields.getTextInputValue("request_creator").trim();
   const link = interaction.fields.getTextInputValue("request_link").trim();
-  const imageUrl = interaction.fields.getTextInputValue("request_image").trim();
+  const uploadedImages = interaction.fields.getUploadedFiles("request_image", true);
+  const image = uploadedImages.first();
   const description = interaction.fields.getTextInputValue("request_description").trim();
 
-  if (!validHttpUrl(link) || !validHttpUrl(imageUrl)) {
+  if (!validHttpUrl(link)) {
     await interaction.reply({
-      content: "Link do moda i zdjęcia muszą być prawidłowymi adresami http:// lub https://. Otwórz formularz i popraw dane.",
+      content: "Link do moda musi być prawidłowym adresem http:// lub https://. Otwórz formularz i popraw dane.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  if (!image || (image.contentType && !image.contentType.startsWith("image/"))) {
+    await interaction.reply({
+      content: "Dołącz zdjęcie moda w formacie graficznym, a następnie wyślij formularz ponownie.",
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -246,7 +260,7 @@ async function publishRequest(interaction) {
       { name: "Zgłaszający", value: `${interaction.user}`, inline: true }
     )
     .setFooter({ text: "BeamBestLeaks • Prośby o mody" })
-    .setImage(imageUrl)
+    .setImage(image.url)
     .setTimestamp();
 
   await target.send({ embeds: [embed] });
