@@ -26,6 +26,7 @@ const client = new Client({
 });
 
 const MOD_REQUEST_CHANNEL_ID = "1574745839283343421";
+const MAPS_CHANNEL_ID = "1574166689262608416";
 
 function validHttpUrl(value) {
   try {
@@ -89,6 +90,7 @@ async function publishMod(interaction, name, link, description, imageUrl = null,
 
   const target =
     selectedChannel ??
+    (interaction.channelId === MAPS_CHANNEL_ID ? interaction.channel : null) ??
     configuredChannel ??
     findChannel(interaction.guild, "auta") ??
     findChannel(interaction.guild, "leaks") ??
@@ -149,7 +151,7 @@ async function publishMod(interaction, name, link, description, imageUrl = null,
   }
 
   await interaction.reply({
-    content: `Mod submitted to ${target} with ❤️ and 👎 reactions.`,
+    content: `Opublikowano moda na kanale ${target} z reakcjami ❤️ i 👎.`,
     flags: MessageFlags.Ephemeral,
   });
 }
