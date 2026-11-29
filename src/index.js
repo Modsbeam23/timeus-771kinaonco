@@ -87,24 +87,35 @@ async function publishMod(interaction, name, link, description, imageUrl = null)
   const embed = new EmbedBuilder()
     .setColor(Colors.DarkBlue)
     .setAuthor({
-      name: "BeamBestLeaks • Nowy mod",
+      name: "BEAMBESTLEAKS  •  NOWOŚĆ",
       iconURL: client.user.displayAvatarURL(),
     })
-    .setTitle(`🚘・${name}`)
-    .setDescription(description || "Nowy mod do BeamNG.drive.")
+    .setTitle(`🚘  ${name}`)
+    .setDescription(description || "Nowy mod do BeamNG.drive — sprawdź szczegóły poniżej.")
     .setURL(link)
     .addFields(
-      { name: "🔗 Link do moda", value: link, inline: false },
-      { name: "📨 Opublikował", value: `${interaction.user}`, inline: true }
+      { name: "🔗 Link do moda", value: `[Zobacz szczegóły moda](${link})`, inline: true },
+      { name: "📨 Dodane przez", value: `${interaction.user}`, inline: true }
     )
-    .setFooter({ text: "BeamBestLeaks • Auta i mody" })
+    .setFooter({ text: "BeamBestLeaks  •  Auta i mody  •  ❤️ Polub  /  👎 Oceń" })
     .setTimestamp();
 
   if (imageUrl && validHttpUrl(imageUrl)) {
     embed.setImage(imageUrl);
   }
 
-  const publishedMessage = await target.send({ embeds: [embed] });
+  const publishedMessage = await target.send({
+    embeds: [embed],
+    components: [
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setLabel("Otwórz moda")
+          .setEmoji("🔗")
+          .setStyle(ButtonStyle.Link)
+          .setURL(link)
+      ),
+    ],
+  });
   const botMember = await interaction.guild.members.fetchMe();
   const channelPermissions = target.permissionsFor(botMember);
   if (!channelPermissions?.has(PermissionFlagsBits.AddReactions)) {
