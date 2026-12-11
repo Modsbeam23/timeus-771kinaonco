@@ -7,6 +7,7 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ChannelType,
   PermissionFlagsBits,
   Colors,
   MessageFlags,
@@ -27,6 +28,16 @@ const client = new Client({
 
 const MOD_REQUEST_CHANNEL_ID = "1574745839283343421";
 const MAPS_CHANNEL_ID = "1574166689262608416";
+const URL_SHORTENER_DOMAINS = [
+  "bit.ly",
+  "tinyurl.com",
+  "t.co",
+  "goo.gl",
+  "is.gd",
+  "buff.ly",
+  "cutt.ly",
+  "rebrand.ly",
+];
 
 function validHttpUrl(value) {
   try {
@@ -37,12 +48,66 @@ function validHttpUrl(value) {
   }
 }
 
+function suspiciousLinkReason(value) {
+  try {
+    const url = new URL(value);
+    const hostname = url.hostname.toLowerCase();
+    const labels = hostname.split(".");
+
+    if (url.protocol !== "https:") {
+      return "link nie używa HTTPS";
+    }
+    if (url.username || url.password) {
+      return "link zawiera dane logowania";
+    }
+    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname)) {
+      return "link prowadzi bezpośrednio do adresu IP";
+    }
+    if (hostname.startsWith("xn--") || hostname.includes(".xn--")) {
+      return "domena używa zakodowanych znaków";
+    }
+    if (
+      URL_SHORTENER_DOMAINS.some(
+        (domain) =>
+          hostname === domain || hostname.endsWith(`.${domain}`)
+      )
+    ) {
+      return "link jest skrócony";
+    }
+    if (labels.length > 4) {
+      return "domena ma nietypowo dużo subdomen";
+    }
+    if (url.port && !["80", "443"].includes(url.port)) {
+      return "link używa nietypowego portu";
+    }
+  } catch {
+    return "link ma nieprawidłowy format";
+  }
+  return null;
+}
+
 function compactDescription(description) {
   return description
     .replace(/\r\n?/g, "\n")
     .replace(/[ \t]*\n[ \t]*/g, "\n")
     .replace(/\n{2,}/g, "\n")
     .trim();
+}
+
+function normalizeStaffRoleName(name) {
+  return name.replace(/^(👑|🛡️|🔨)\s*/, "").trim();
+}
+
+function createRequestChannelName(modName) {
+  const slug = modName
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 45);
+  const shortId = Date.now().toString().slice(-6);
+  return `prośba-${slug || "mod"}-${shortId}`;
 }
 
 function previewDescription(description, maxLength = 400) {
@@ -89,9 +154,52 @@ function isStaffMember(interaction) {
   if (interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return true;
   return interaction.member.roles.cache.some((role) =>
     ["Owner", "Admin", "Moderator"].includes(
-      role.name.replace(/^(👑|🛡️|🔨)\s*/, "").trim()
+      normalizeStaffRoleName(role.name)
     )
   );
+}
+
+function staffPermissionOverwrites(guild, botId, requesterId) {
+  const staffRoleIds = guild.roles.cache
+    .filter(
+      (role) =>
+        role.id !== guild.roles.everyone.id &&
+        (role.permissions.has(PermissionFlagsBits.Administrator) ||
+          ["Owner", "Admin", "Administrator", "Moderator"].includes(
+            normalizeStaffRoleName(role.name)
+          ))
+    )
+    .map((role) => role.id);
+
+  const allowedPermissions =
+    PermissionFlagsBits.ViewChannel |
+    PermissionFlagsBits.SendMessages |
+    PermissionFlagsBits.ReadMessageHistory |
+    PermissionFlagsBits.EmbedLinks |
+    PermissionFlagsBits.AttachFiles;
+  const overwrites = [
+    {
+      id: guild.roles.everyone.id,
+      deny: PermissionFlagsBits.ViewChannel,
+    },
+    {
+      id: botId,
+      allow: allowedPermissions,
+    },
+    {
+      id: guild.ownerId,
+      allow: allowedPermissions,
+    },
+  ];
+
+  if (requesterId !== botId && requesterId !== guild.ownerId) {
+    overwrites.push({ id: requesterId, allow: allowedPermissions });
+  }
+
+  for (const roleId of staffRoleIds) {
+    overwrites.push({ id: roleId, allow: allowedPermissions });
+  }
+  return overwrites;
 }
 
 async function publishMod(
@@ -112,6 +220,14 @@ async function publishMod(
   }
   if (!validHttpUrl(link)) {
     await interaction.reply({ content: "Please provide a valid http:// or https:// link.", flags: MessageFlags.Ephemeral });
+    return;
+  }
+  const suspiciousReason = suspiciousLinkReason(link);
+  if (suspiciousReason) {
+    await interaction.reply({
+      content: `Link został zablokowany jako podejrzany (${suspiciousReason}).`,
+      flags: MessageFlags.Ephemeral,
+    });
     return;
   }
 
@@ -244,14 +360,17 @@ async function publishMod(
   });
 }
 
-async function postModRequestPanel(interaction) {
-  const target = await interaction.guild.channels.fetch(MOD_REQUEST_CHANNEL_ID);
-  if (!target?.isTextBased()) {
-    await interaction.reply({
-      content: "Nie znaleziono skonfigurowanego kanału próśb o mody albo nie jest to kanał tekstowy.",
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
+async function refreshModRequestPanel() {
+  let target;
+  for (const guild of client.guilds.cache.values()) {
+    const channel = guild.channels.cache.get(MOD_REQUEST_CHANNEL_ID);
+    if (channel?.isTextBased()) {
+      target = channel;
+      break;
+    }
+  }
+  if (!target) {
+    throw new Error("Nie znaleziono kanału próśb o mody na żadnym serwerze.");
   }
 
   const panel = {
@@ -283,7 +402,7 @@ async function postModRequestPanel(interaction) {
           },
           {
             name: "📍 Gdzie pojawi się zgłoszenie?",
-            value: "Poprawnie wysłana prośba zostanie opublikowana na tym kanale.",
+            value: "Po wysłaniu bot utworzy prywatny kanał. Zobaczy go osoba wysyłająca prośbę, właściciel oraz role staffu.",
           }
         )
         .setFooter({ text: "BeamBestLeaks • Podaj prawdziwe linki i konkretne informacje" })
@@ -312,11 +431,6 @@ async function postModRequestPanel(interaction) {
   } else {
     await target.send(panel);
   }
-
-  await interaction.reply({
-    content: `Panel próśb o mody został opublikowany lub odświeżony na kanale ${target}.`,
-    flags: MessageFlags.Ephemeral,
-  });
 }
 
 async function publishRequest(interaction) {
@@ -330,6 +444,14 @@ async function publishRequest(interaction) {
   if (!validHttpUrl(link)) {
     await interaction.reply({
       content: "Link do moda musi być prawidłowym adresem http:// lub https://. Otwórz formularz i popraw dane.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+  const suspiciousReason = suspiciousLinkReason(link);
+  if (suspiciousReason) {
+    await interaction.reply({
+      content: `Link został zablokowany jako podejrzany (${suspiciousReason}). Użyj prawidłowego źródła moda.`,
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -373,24 +495,57 @@ async function publishRequest(interaction) {
     .setImage(image.url)
     .setTimestamp();
 
-  await target.send({ embeds: [embed] });
+  let requestChannel;
+  try {
+    requestChannel = await interaction.guild.channels.create({
+      name: createRequestChannelName(modName),
+      type: ChannelType.GuildText,
+      parent: target.parentId,
+      permissionOverwrites: staffPermissionOverwrites(
+        interaction.guild,
+        interaction.guild.members.me.id,
+        interaction.user.id
+      ),
+      reason: `Prywatne zgłoszenie moda od ${interaction.user.tag}`,
+    });
+  } catch (error) {
+    console.error("ModsL failed to create private mod request channel:", error);
+    await interaction.reply({
+      content: "Nie udało się utworzyć prywatnego kanału dla prośby. Sprawdź uprawnienia bota do tworzenia kanałów i spróbuj ponownie.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  try {
+    await requestChannel.send({ embeds: [embed] });
+  } catch (error) {
+    console.error(`ModsL failed to publish request in channel ${requestChannel.id}:`, error);
+    await interaction.reply({
+      content: `Kanał ${requestChannel} został utworzony, ale nie udało się opublikować w nim prośby. Sprawdź uprawnienia bota i spróbuj ponownie.`,
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
   await interaction.reply({
-    content: `Twoja prośba została opublikowana na kanale ${target}.`,
+    content: `Utworzono prywatny kanał dla Twojej prośby: ${requestChannel}. Dostęp mają tylko właściciel i role staffu.`,
     flags: MessageFlags.Ephemeral,
   });
 }
 
-client.once("clientReady", () => {
+client.once("clientReady", async () => {
   console.log(`BeamBestLeaks is online as ${client.user.tag}`);
+  try {
+    await refreshModRequestPanel();
+  } catch (error) {
+    console.error("ModsL failed to refresh the mod request panel:", error);
+  }
 });
 
 client.on("interactionCreate", async (interaction) => {
   try {
     if (interaction.isChatInputCommand()) {
-      if (interaction.commandName === "test") {
-        await postModRequestPanel(interaction);
-      }
-
       if (interaction.commandName === "submit-mod") {
         const image = interaction.options.getAttachment("image");
         const imageUrl =
@@ -408,7 +563,7 @@ client.on("interactionCreate", async (interaction) => {
         );
       }
 
-      if (interaction.commandName === "announce") {
+      if (interaction.commandName === "news") {
         const channel =
           findChannel(interaction.guild, "announcements") ??
           interaction.guild.channels.cache.find(
@@ -425,8 +580,8 @@ client.on("interactionCreate", async (interaction) => {
             name: "BEAMBESTLEAKS  •  OFICJALNE OGŁOSZENIE",
             iconURL: client.user.displayAvatarURL(),
           })
-          .setTitle(`📢  ${interaction.options.getString("title", true)}`)
-          .setDescription(interaction.options.getString("message", true))
+          .setTitle(`📢  ${interaction.options.getString("tytul", true)}`)
+          .setDescription(interaction.options.getString("wiadomosc", true))
           .setColor(Colors.DarkBlue)
           .setFooter({ text: `Ważne informacje  •  ${interaction.guild.name}` })
           .setTimestamp();

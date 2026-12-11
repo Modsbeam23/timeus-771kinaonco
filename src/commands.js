@@ -42,19 +42,14 @@ export const commands = [
     ),
 
   new SlashCommandBuilder()
-    .setName("test")
-    .setDescription("Wyślij lub odśwież panel próśb o mody")
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
-
-  new SlashCommandBuilder()
-    .setName("announce")
-    .setDescription("Send an announcement as ModsL")
+    .setName("news")
+    .setDescription("Opublikuj ładne ogłoszenie")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
     .addStringOption((option) =>
-      option.setName("title").setDescription("Announcement title").setRequired(true)
+      option.setName("tytul").setDescription("Tytuł ogłoszenia").setRequired(true)
     )
     .addStringOption((option) =>
-      option.setName("message").setDescription("Announcement text").setRequired(true)
+      option.setName("wiadomosc").setDescription("Treść ogłoszenia").setRequired(true)
     ),
 
   new SlashCommandBuilder()
