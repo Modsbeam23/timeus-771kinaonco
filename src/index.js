@@ -110,6 +110,17 @@ function createRequestChannelName(modName) {
   return `prośba-${slug || "mod"}-${shortId}`;
 }
 
+async function getBottomChannelPosition(guild, parentId) {
+  const channels = await guild.channels.fetch();
+  const siblingPositions = channels
+    .filter((channel) => channel.parentId === parentId)
+    .map((channel) => channel.position);
+
+  return siblingPositions.length > 0
+    ? Math.max(...siblingPositions) + 1
+    : 0;
+}
+
 function previewDescription(description, maxLength = 400) {
   const preview = description.slice(0, maxLength);
   const lastSpace = preview.lastIndexOf(" ");
@@ -413,7 +424,7 @@ async function refreshModRequestPanel() {
           },
           {
             name: "📍 Gdzie pojawi się zgłoszenie?",
-            value: "Po wysłaniu bot utworzy prywatny kanał. Zobaczy go osoba wysyłająca prośbę, właściciel oraz role staffu.",
+            value: "Po wysłaniu bot utworzy prywatny kanał. Zobaczy go osoba wysyłająca prośbę, właściciel oraz role staffu. W kanale będzie przycisk **Zamknij**.",
           }
         )
         .setFooter({ text: "BeamBestLeaks • Podaj prawdziwe linki i konkretne informacje" })
@@ -506,15 +517,33 @@ async function publishRequest(interaction) {
     .setImage(image.url)
     .setTimestamp();
 
+  const welcomeEmbed = new EmbedBuilder()
+    .setColor(Colors.DarkBlue)
+    .setAuthor({
+      name: "BEAMBESTLEAKS  •  PROŚBA O MODA",
+      iconURL: client.user.displayAvatarURL(),
+    })
+    .setTitle("🔒  Twój prywatny kanał prośby")
+    .setDescription(
+      `Witaj ${interaction.user}! Twoja prośba została utworzona.\n\nZespół staffu może ją teraz sprawdzić. Przycisk **Zamknij** jest dostępny tylko dla ról staffu.`
+    )
+    .setFooter({ text: "BeamBestLeaks • Prywatne zgłoszenie" })
+    .setTimestamp();
+
   let requestChannel;
   try {
     const ownerMember = await interaction.guild.members.fetch(
       interaction.guild.ownerId
     );
+    const position = await getBottomChannelPosition(
+      interaction.guild,
+      target.parentId
+    );
     requestChannel = await interaction.guild.channels.create({
       name: createRequestChannelName(modName),
       type: ChannelType.GuildText,
       parent: target.parentId,
+      position,
       permissionOverwrites: staffPermissionOverwrites(
         interaction.guild,
         interaction.guild.members.me,
@@ -533,7 +562,18 @@ async function publishRequest(interaction) {
   }
 
   try {
-    await requestChannel.send({ embeds: [embed] });
+    await requestChannel.send({
+      embeds: [welcomeEmbed, embed],
+      components: [
+        new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId("beam_request_close")
+            .setLabel("Zamknij")
+            .setEmoji("🔒")
+            .setStyle(ButtonStyle.Danger)
+        ),
+      ],
+    });
   } catch (error) {
     console.error(`ModsL failed to publish request in channel ${requestChannel.id}:`, error);
     await interaction.reply({
@@ -625,6 +665,32 @@ client.on("interactionCreate", async (interaction) => {
       }
       if (interaction.customId === "beam_request_open") {
         await interaction.showModal(requestModModal());
+      }
+      if (
+        interaction.customId === "beam_request_close" &&
+        interaction.channel?.name.startsWith("prośba-")
+      ) {
+        if (!isStaffMember(interaction)) {
+          await interaction.reply({
+            content: "Tylko członek staffu może zamknąć ten kanał.",
+            flags: MessageFlags.Ephemeral,
+          });
+          return;
+        }
+
+        await interaction.reply({
+          content: "Zamykam prywatny kanał prośby...",
+          flags: MessageFlags.Ephemeral,
+        });
+        try {
+          await interaction.channel.delete("Prośba zamknięta przez staff");
+        } catch (error) {
+          console.error("ModsL failed to close request channel:", error);
+          await interaction.followUp({
+            content: "Nie udało się zamknąć kanału. Sprawdź uprawnienia bota.",
+            flags: MessageFlags.Ephemeral,
+          });
+        }
       }
     }
 
