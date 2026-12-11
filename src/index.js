@@ -37,6 +37,45 @@ function validHttpUrl(value) {
   }
 }
 
+function compactDescription(description) {
+  return description
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]*\n[ \t]*/g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+}
+
+function previewDescription(description, maxLength = 400) {
+  const preview = description.slice(0, maxLength);
+  const lastSpace = preview.lastIndexOf(" ");
+  return `${preview.slice(0, lastSpace > maxLength / 2 ? lastSpace : maxLength).trimEnd()}…`;
+}
+
+function splitMessage(text, maxLength = 1900) {
+  const chunks = [];
+  let remaining = text;
+
+  while (remaining.length > maxLength) {
+    let splitAt = remaining.lastIndexOf("\n", maxLength);
+    if (splitAt < maxLength / 2) {
+      splitAt = remaining.lastIndexOf(" ", maxLength);
+    }
+    if (splitAt < 1) {
+      splitAt = maxLength;
+    }
+    if (/[\uD800-\uDBFF]/.test(remaining[splitAt - 1])) {
+      splitAt -= 1;
+    }
+    chunks.push(remaining.slice(0, splitAt));
+    remaining = remaining.slice(splitAt);
+  }
+
+  if (remaining) {
+    chunks.push(remaining);
+  }
+  return chunks;
+}
+
 function findChannel(guild, name) {
   return guild.channels.cache.find(
     (channel) =>
@@ -103,6 +142,10 @@ async function publishMod(
     findChannel(interaction.guild, "auta") ??
     findChannel(interaction.guild, "leaks") ??
     interaction.channel;
+  const fullDescription =
+    compactDescription(description) ||
+    "Nowy mod do BeamNG.drive — sprawdź szczegóły poniżej.";
+  const isLongDescription = fullDescription.length > 450;
   const embed = new EmbedBuilder()
     .setColor(Colors.DarkBlue)
     .setAuthor({
@@ -110,7 +153,7 @@ async function publishMod(
       iconURL: client.user.displayAvatarURL(),
     })
     .setTitle(`🚘  ${name}`)
-    .setDescription(description || "Nowy mod do BeamNG.drive — sprawdź szczegóły poniżej.")
+    .setDescription(fullDescription)
     .setURL(link)
     .addFields(
       { name: "🔗 Link do moda", value: `[Zobacz szczegóły moda](${link})`, inline: true },
@@ -136,6 +179,40 @@ async function publishMod(
       ),
     ],
   });
+  let fullDescriptionThreadFailed = false;
+  if (isLongDescription) {
+    try {
+      const thread = await publishedMessage.startThread({
+        name: `Pełny opis: ${name}`.slice(0, 100),
+        autoArchiveDuration: 10080,
+      });
+      for (const chunk of splitMessage(fullDescription)) {
+        await thread.send({ content: chunk, allowedMentions: { parse: [] } });
+      }
+
+      embed.setDescription(previewDescription(fullDescription));
+      await publishedMessage.edit({
+        embeds: [embed],
+        components: [
+          new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setLabel("Otwórz moda")
+              .setEmoji("🔗")
+              .setStyle(ButtonStyle.Link)
+              .setURL(link),
+            new ButtonBuilder()
+              .setLabel("Pełny opis")
+              .setEmoji("📖")
+              .setStyle(ButtonStyle.Link)
+              .setURL(`https://discord.com/channels/${interaction.guildId}/${thread.id}`)
+          ),
+        ],
+      });
+    } catch (error) {
+      fullDescriptionThreadFailed = true;
+      console.error(`ModsL failed to create full-description thread for post ${publishedMessage.id}:`, error);
+    }
+  }
   const botMember = await interaction.guild.members.fetchMe();
   const channelPermissions = target.permissionsFor(botMember);
   if (!channelPermissions?.has(PermissionFlagsBits.AddReactions)) {
@@ -160,7 +237,9 @@ async function publishMod(
   }
 
   await interaction.reply({
-    content: `Opublikowano moda na kanale ${target} z reakcjami ❤️ i 👎.`,
+    content: fullDescriptionThreadFailed
+      ? `Opublikowano moda na kanale ${target} z pełnym opisem w poście. Nie udało się utworzyć wątku z przyciskiem „Pełny opis”.`
+      : `Opublikowano moda na kanale ${target} z reakcjami ❤️ i 👎.`,
     flags: MessageFlags.Ephemeral,
   });
 }
@@ -330,19 +409,32 @@ client.on("interactionCreate", async (interaction) => {
       }
 
       if (interaction.commandName === "announce") {
-        const channel = findChannel(interaction.guild, "announcements");
+        const channel =
+          findChannel(interaction.guild, "announcements") ??
+          interaction.guild.channels.cache.find(
+            (candidate) =>
+              candidate.isTextBased() &&
+              candidate.name.toLowerCase().includes("ogłoszenia")
+          );
         if (!channel) {
-          await interaction.reply({ content: "There is no #announcements channel on this server.", flags: MessageFlags.Ephemeral });
+          await interaction.reply({ content: "Nie znaleziono kanału #announcements ani #ogłoszenia.", flags: MessageFlags.Ephemeral });
           return;
         }
         const embed = new EmbedBuilder()
-          .setTitle(interaction.options.getString("title", true))
+          .setAuthor({
+            name: "BEAMBESTLEAKS  •  OFICJALNE OGŁOSZENIE",
+            iconURL: client.user.displayAvatarURL(),
+          })
+          .setTitle(`📢  ${interaction.options.getString("title", true)}`)
           .setDescription(interaction.options.getString("message", true))
-          .setColor(Colors.Red)
-          .setAuthor({ name: "BeamBestLeaks Announcement" })
+          .setColor(Colors.DarkBlue)
+          .setFooter({ text: `Ważne informacje  •  ${interaction.guild.name}` })
           .setTimestamp();
         await channel.send({ embeds: [embed] });
-        await interaction.reply({ content: `Announcement sent to ${channel}.`, flags: MessageFlags.Ephemeral });
+        await interaction.reply({
+          content: `Ogłoszenie opublikowano na kanale ${channel}.`,
+          flags: MessageFlags.Ephemeral,
+        });
       }
 
       if (interaction.commandName === "health") {
