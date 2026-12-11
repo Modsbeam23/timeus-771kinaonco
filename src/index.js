@@ -734,18 +734,20 @@ client.on("interactionCreate", async (interaction) => {
         }
 
         await interaction.reply({
-          content: "Zamykam prywatny kanał prośby...",
+          content: "Kanał prośby zostanie usunięty za 5 sekund.",
           flags: MessageFlags.Ephemeral,
         });
-        try {
-          await interaction.channel.delete("Prośba zamknięta przez staff");
-        } catch (error) {
-          console.error("ModsL failed to close request channel:", error);
-          await interaction.followUp({
-            content: "Nie udało się zamknąć kanału. Sprawdź uprawnienia bota.",
-            flags: MessageFlags.Ephemeral,
-          });
-        }
+        setTimeout(async () => {
+          try {
+            await interaction.channel.delete("Prośba zamknięta przez staff");
+          } catch (error) {
+            console.error("ModsL failed to close request channel:", error);
+            await interaction.followUp({
+              content: "Nie udało się zamknąć kanału. Sprawdź uprawnienia bota.",
+              flags: MessageFlags.Ephemeral,
+            });
+          }
+        }, 5000);
       }
     }
 
