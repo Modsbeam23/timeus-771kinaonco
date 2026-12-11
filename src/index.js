@@ -424,7 +424,7 @@ async function refreshModRequestPanel() {
           },
           {
             name: "📍 Gdzie pojawi się zgłoszenie?",
-            value: "Po wysłaniu bot utworzy prywatny kanał. Zobaczy go osoba wysyłająca prośbę, właściciel oraz role staffu. W kanale będzie przycisk **Zamknij**.",
+            value: "Po wysłaniu zostanie utworzony prywatny kanał z Twoją prośbą o moda. Zespół staffu sprawdzi zgłoszenie.",
           }
         )
         .setFooter({ text: "BeamBestLeaks • Podaj prawdziwe linki i konkretne informacje" })
@@ -532,9 +532,11 @@ async function publishRequest(interaction) {
 
   let requestChannel;
   try {
-    const ownerMember = await interaction.guild.members.fetch(
-      interaction.guild.ownerId
-    );
+    const [ownerMember, requesterMember, botMember] = await Promise.all([
+      interaction.guild.members.fetch(interaction.guild.ownerId),
+      interaction.guild.members.fetch(interaction.user.id),
+      interaction.guild.members.fetchMe(),
+    ]);
     const position = await getBottomChannelPosition(
       interaction.guild,
       target.parentId
@@ -546,9 +548,9 @@ async function publishRequest(interaction) {
       position,
       permissionOverwrites: staffPermissionOverwrites(
         interaction.guild,
-        interaction.guild.members.me,
+        botMember,
         ownerMember,
-        interaction.member
+        requesterMember
       ),
       reason: `Prywatne zgłoszenie moda od ${interaction.user.tag}`,
     });
