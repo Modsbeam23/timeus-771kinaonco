@@ -159,7 +159,12 @@ function isStaffMember(interaction) {
   );
 }
 
-function staffPermissionOverwrites(guild, botId, requesterId) {
+function staffPermissionOverwrites(
+  guild,
+  botMember,
+  ownerMember,
+  requesterMember
+) {
   const staffRoleIds = guild.roles.cache
     .filter(
       (role) =>
@@ -183,17 +188,23 @@ function staffPermissionOverwrites(guild, botId, requesterId) {
       deny: PermissionFlagsBits.ViewChannel,
     },
     {
-      id: botId,
+      id: botMember,
       allow: allowedPermissions,
     },
     {
-      id: guild.ownerId,
+      id: ownerMember,
       allow: allowedPermissions,
     },
   ];
 
-  if (requesterId !== botId && requesterId !== guild.ownerId) {
-    overwrites.push({ id: requesterId, allow: allowedPermissions });
+  if (
+    requesterMember.id !== botMember.id &&
+    requesterMember.id !== ownerMember.id
+  ) {
+    overwrites.push({
+      id: requesterMember,
+      allow: allowedPermissions,
+    });
   }
 
   for (const roleId of staffRoleIds) {
@@ -497,14 +508,18 @@ async function publishRequest(interaction) {
 
   let requestChannel;
   try {
+    const ownerMember = await interaction.guild.members.fetch(
+      interaction.guild.ownerId
+    );
     requestChannel = await interaction.guild.channels.create({
       name: createRequestChannelName(modName),
       type: ChannelType.GuildText,
       parent: target.parentId,
       permissionOverwrites: staffPermissionOverwrites(
         interaction.guild,
-        interaction.guild.members.me.id,
-        interaction.user.id
+        interaction.guild.members.me,
+        ownerMember,
+        interaction.member
       ),
       reason: `Prywatne zgłoszenie moda od ${interaction.user.tag}`,
     });
