@@ -112,9 +112,9 @@ function createRequestChannelName(modName) {
 }
 
 async function getBottomChannelPosition(guild, parentId) {
-  const channels = await guild.channels.fetch();
+  const channels = await client.rest.get(Routes.guildChannels(guild.id));
   const siblingPositions = channels
-    .filter((channel) => channel.parentId === parentId)
+    .filter((channel) => channel.parent_id === parentId)
     .map((channel) => channel.position);
 
   return siblingPositions.length > 0
