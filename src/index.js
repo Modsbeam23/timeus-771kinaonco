@@ -29,6 +29,7 @@ const client = new Client({
 
 const MOD_REQUEST_CHANNEL_ID = "1574745839283343421";
 const MAPS_CHANNEL_ID = "1574166689262608416";
+const REQUEST_CATEGORY_ID = "1581011750239604896";
 const URL_SHORTENER_DOMAINS = [
   "bit.ly",
   "tinyurl.com",
@@ -171,8 +172,8 @@ function isStaffMember(interaction) {
   );
 }
 
-function staffPermissionOverwrites(guild, botId, requesterId) {
-  const staffRoleIds = guild.roles.cache
+function getStaffRoleIds(guild) {
+  return guild.roles.cache
     .filter(
       (role) =>
         role.id !== guild.roles.everyone.id &&
@@ -182,6 +183,10 @@ function staffPermissionOverwrites(guild, botId, requesterId) {
           ))
     )
     .map((role) => role.id);
+}
+
+function staffPermissionOverwrites(guild, botId, requesterId) {
+  const staffRoleIds = getStaffRoleIds(guild);
 
   const allowedPermissions =
     PermissionFlagsBits.ViewChannel |
@@ -223,6 +228,51 @@ function staffPermissionOverwrites(guild, botId, requesterId) {
     });
   }
   return overwrites;
+}
+
+async function ensureRequestCategoryPermissions(guild) {
+  const category = await client.rest.get(
+    Routes.channel(REQUEST_CATEGORY_ID)
+  );
+  const staffRoleIds = getStaffRoleIds(guild);
+  const managedIds = new Set([
+    guild.roles.everyone.id,
+    guild.ownerId,
+    client.user.id,
+    ...staffRoleIds,
+  ]);
+  const existingOverwrites = (category.permission_overwrites ?? []).filter(
+    (overwrite) => !managedIds.has(overwrite.id)
+  );
+  const viewChannel = PermissionFlagsBits.ViewChannel.toString();
+  const permissionOverwrites = [
+    ...existingOverwrites,
+    {
+      id: guild.roles.everyone.id,
+      deny: viewChannel,
+      type: 0,
+    },
+    {
+      id: client.user.id,
+      allow: viewChannel,
+      type: 1,
+    },
+    {
+      id: guild.ownerId,
+      allow: viewChannel,
+      type: 1,
+    },
+    ...staffRoleIds.map((roleId) => ({
+      id: roleId,
+      allow: viewChannel,
+      type: 0,
+    })),
+  ];
+
+  await client.rest.patch(Routes.channel(REQUEST_CATEGORY_ID), {
+    body: { permission_overwrites: permissionOverwrites },
+    reason: "Ukryj kategorię żądań przed normalnymi użytkownikami",
+  });
 }
 
 async function publishMod(
@@ -515,7 +565,7 @@ async function publishRequest(interaction) {
       { name: "Zgłaszający", value: `${interaction.user}`, inline: true }
     )
     .setFooter({ text: "BeamBestLeaks • Prośby o mody" })
-    .setImage(image.url)
+    .setImage(`attachment://${image.name}`)
     .setTimestamp();
 
   const welcomeEmbed = new EmbedBuilder()
@@ -535,7 +585,7 @@ async function publishRequest(interaction) {
   try {
     const position = await getBottomChannelPosition(
       interaction.guild,
-      target.parentId
+      REQUEST_CATEGORY_ID
     );
     const rawChannel = await client.rest.post(
       Routes.guildChannels(interaction.guildId),
@@ -543,7 +593,7 @@ async function publishRequest(interaction) {
         body: {
           name: createRequestChannelName(modName),
           type: ChannelType.GuildText,
-          parent_id: target.parentId,
+          parent_id: REQUEST_CATEGORY_ID,
           position,
           permission_overwrites: staffPermissionOverwrites(
             interaction.guild,
@@ -567,6 +617,7 @@ async function publishRequest(interaction) {
   try {
     await requestChannel.send({
       embeds: [welcomeEmbed, embed],
+      files: [image],
       components: [
         new ActionRowBuilder().addComponents(
           new ButtonBuilder()
@@ -595,6 +646,7 @@ async function publishRequest(interaction) {
 client.once("clientReady", async () => {
   console.log(`BeamBestLeaks is online as ${client.user.tag}`);
   try {
+    await ensureRequestCategoryPermissions(client.guilds.cache.get("1567990578451583086"));
     await refreshModRequestPanel();
   } catch (error) {
     console.error("ModsL failed to refresh the mod request panel:", error);
