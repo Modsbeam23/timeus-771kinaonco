@@ -11,6 +11,7 @@ import {
   PermissionFlagsBits,
   Colors,
   MessageFlags,
+  Routes,
 } from "discord.js";
 
 import {
@@ -170,12 +171,7 @@ function isStaffMember(interaction) {
   );
 }
 
-function staffPermissionOverwrites(
-  guild,
-  botMember,
-  ownerMember,
-  requesterMember
-) {
+function staffPermissionOverwrites(guild, botId, requesterId) {
   const staffRoleIds = guild.roles.cache
     .filter(
       (role) =>
@@ -196,30 +192,35 @@ function staffPermissionOverwrites(
   const overwrites = [
     {
       id: guild.roles.everyone.id,
-      deny: PermissionFlagsBits.ViewChannel,
+      deny: PermissionFlagsBits.ViewChannel.toString(),
+      type: 0,
     },
     {
-      id: botMember,
-      allow: allowedPermissions,
+      id: botId,
+      allow: allowedPermissions.toString(),
+      type: 1,
     },
     {
-      id: ownerMember,
-      allow: allowedPermissions,
+      id: guild.ownerId,
+      allow: allowedPermissions.toString(),
+      type: 1,
     },
   ];
 
-  if (
-    requesterMember.id !== botMember.id &&
-    requesterMember.id !== ownerMember.id
-  ) {
+  if (requesterId !== botId && requesterId !== guild.ownerId) {
     overwrites.push({
-      id: requesterMember,
-      allow: allowedPermissions,
+      id: requesterId,
+      allow: allowedPermissions.toString(),
+      type: 1,
     });
   }
 
   for (const roleId of staffRoleIds) {
-    overwrites.push({ id: roleId, allow: allowedPermissions });
+    overwrites.push({
+      id: roleId,
+      allow: allowedPermissions.toString(),
+      type: 0,
+    });
   }
   return overwrites;
 }
@@ -532,28 +533,28 @@ async function publishRequest(interaction) {
 
   let requestChannel;
   try {
-    const [ownerMember, requesterMember, botMember] = await Promise.all([
-      interaction.guild.members.fetch(interaction.guild.ownerId),
-      interaction.guild.members.fetch(interaction.user.id),
-      interaction.guild.members.fetchMe(),
-    ]);
     const position = await getBottomChannelPosition(
       interaction.guild,
       target.parentId
     );
-    requestChannel = await interaction.guild.channels.create({
-      name: createRequestChannelName(modName),
-      type: ChannelType.GuildText,
-      parent: target.parentId,
-      position,
-      permissionOverwrites: staffPermissionOverwrites(
-        interaction.guild,
-        botMember,
-        ownerMember,
-        requesterMember
-      ),
-      reason: `Prywatne zgłoszenie moda od ${interaction.user.tag}`,
-    });
+    const rawChannel = await client.rest.post(
+      Routes.guildChannels(interaction.guildId),
+      {
+        body: {
+          name: createRequestChannelName(modName),
+          type: ChannelType.GuildText,
+          parent_id: target.parentId,
+          position,
+          permission_overwrites: staffPermissionOverwrites(
+            interaction.guild,
+            client.user.id,
+            interaction.user.id
+          ),
+        },
+        reason: `Prywatne zgłoszenie moda od ${interaction.user.tag}`,
+      }
+    );
+    requestChannel = await interaction.guild.channels.fetch(rawChannel.id);
   } catch (error) {
     console.error("ModsL failed to create private mod request channel:", error);
     await interaction.reply({
