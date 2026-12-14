@@ -30,6 +30,7 @@ const client = new Client({
 const MOD_REQUEST_CHANNEL_ID = "1574745839283343421";
 const MAPS_CHANNEL_ID = "1574166689262608416";
 const REQUEST_CATEGORY_ID = "1581011750239604896";
+const fullDescriptions = new Map();
 const URL_SHORTENER_DOMAINS = [
   "bit.ly",
   "tinyurl.com",
@@ -342,7 +343,9 @@ async function publishMod(
       iconURL: client.user.displayAvatarURL(),
     })
     .setTitle(`🚘  ${name}`)
-    .setDescription(fullDescription)
+    .setDescription(
+      isLongDescription ? previewDescription(fullDescription) : fullDescription
+    )
     .setURL(link)
     .addFields(
       { name: "🔗 Link do moda", value: `[Zobacz szczegóły moda](${link})`, inline: true },
@@ -356,51 +359,31 @@ async function publishMod(
     embed.setImage(imageUrl);
   }
 
+  const modButtons = [
+    new ButtonBuilder()
+      .setLabel("Otwórz moda")
+      .setEmoji("🔗")
+      .setStyle(ButtonStyle.Link)
+      .setURL(link),
+  ];
+  if (isLongDescription) {
+    modButtons.push(
+      new ButtonBuilder()
+        .setCustomId("beam_full_description")
+        .setLabel("Pełny opis")
+        .setEmoji("📖")
+        .setStyle(ButtonStyle.Primary)
+    );
+  }
+
   const publishedMessage = await target.send({
     embeds: [embed],
     components: [
-      new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setLabel("Otwórz moda")
-          .setEmoji("🔗")
-          .setStyle(ButtonStyle.Link)
-          .setURL(link)
-      ),
+      new ActionRowBuilder().addComponents(...modButtons),
     ],
   });
-  let fullDescriptionThreadFailed = false;
   if (isLongDescription) {
-    try {
-      const thread = await publishedMessage.startThread({
-        name: `Pełny opis: ${name}`.slice(0, 100),
-        autoArchiveDuration: 10080,
-      });
-      for (const chunk of splitMessage(fullDescription)) {
-        await thread.send({ content: chunk, allowedMentions: { parse: [] } });
-      }
-
-      embed.setDescription(previewDescription(fullDescription));
-      await publishedMessage.edit({
-        embeds: [embed],
-        components: [
-          new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-              .setLabel("Otwórz moda")
-              .setEmoji("🔗")
-              .setStyle(ButtonStyle.Link)
-              .setURL(link),
-            new ButtonBuilder()
-              .setLabel("Pełny opis")
-              .setEmoji("📖")
-              .setStyle(ButtonStyle.Link)
-              .setURL(`https://discord.com/channels/${interaction.guildId}/${thread.id}`)
-          ),
-        ],
-      });
-    } catch (error) {
-      fullDescriptionThreadFailed = true;
-      console.error(`ModsL failed to create full-description thread for post ${publishedMessage.id}:`, error);
-    }
+    fullDescriptions.set(publishedMessage.id, fullDescription);
   }
   const botMember = await interaction.guild.members.fetchMe();
   const channelPermissions = target.permissionsFor(botMember);
@@ -426,9 +409,7 @@ async function publishMod(
   }
 
   await interaction.reply({
-    content: fullDescriptionThreadFailed
-      ? `Opublikowano moda na kanale ${target} z pełnym opisem w poście. Nie udało się utworzyć wątku z przyciskiem „Pełny opis”.`
-      : `Opublikowano moda na kanale ${target} z reakcjami ❤️ i 👎.`,
+    content: `Opublikowano moda na kanale ${target} z reakcjami ❤️ i 👎.`,
     flags: MessageFlags.Ephemeral,
   });
 }
@@ -720,6 +701,30 @@ client.on("interactionCreate", async (interaction) => {
       }
       if (interaction.customId === "beam_request_open") {
         await interaction.showModal(requestModModal());
+      }
+      if (interaction.customId === "beam_full_description") {
+        const fullDescription = fullDescriptions.get(interaction.message.id);
+        if (!fullDescription) {
+          await interaction.reply({
+            content: "Pełny opis nie jest już dostępny. Opublikuj moda ponownie.",
+            flags: MessageFlags.Ephemeral,
+          });
+          return;
+        }
+
+        const chunks = splitMessage(fullDescription);
+        await interaction.reply({
+          content: chunks[0],
+          flags: MessageFlags.Ephemeral,
+          allowedMentions: { parse: [] },
+        });
+        for (const chunk of chunks.slice(1)) {
+          await interaction.followUp({
+            content: chunk,
+            flags: MessageFlags.Ephemeral,
+            allowedMentions: { parse: [] },
+          });
+        }
       }
       if (
         interaction.customId === "beam_request_close" &&
