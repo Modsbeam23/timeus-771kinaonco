@@ -50,6 +50,18 @@ export const commands = [
     )
     .addStringOption((option) =>
       option.setName("wiadomosc").setDescription("Treść ogłoszenia").setRequired(true)
+    )
+    .addStringOption((option) =>
+      option
+        .setName("link")
+        .setDescription("Link otwierany przyciskiem")
+        .setRequired(false)
+    )
+    .addAttachmentOption((option) =>
+      option
+        .setName("zdjecie")
+        .setDescription("Zdjęcie do ogłoszenia")
+        .setRequired(false)
     ),
 
   new SlashCommandBuilder()

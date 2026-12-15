@@ -666,17 +666,69 @@ client.on("interactionCreate", async (interaction) => {
           await interaction.reply({ content: "Nie znaleziono kanału #announcements ani #ogłoszenia.", flags: MessageFlags.Ephemeral });
           return;
         }
+        const link = interaction.options.getString("link");
+        if (link && !validHttpUrl(link)) {
+          await interaction.reply({
+            content: "Link musi zaczynać się od `http://` lub `https://`.",
+            flags: MessageFlags.Ephemeral,
+          });
+          return;
+        }
+        const image = interaction.options.getAttachment("zdjecie");
+        if (
+          image &&
+          image.contentType &&
+          !image.contentType.startsWith("image/")
+        ) {
+          await interaction.reply({
+            content: "Zdjęcie musi być plikiem graficznym.",
+            flags: MessageFlags.Ephemeral,
+          });
+          return;
+        }
+
         const embed = new EmbedBuilder()
           .setAuthor({
-            name: "BEAMBESTLEAKS  •  OFICJALNE OGŁOSZENIE",
+            name: "BEAMBESTLEAKS  •  POWIADOMIENIE",
             iconURL: client.user.displayAvatarURL(),
           })
-          .setTitle(`📢  ${interaction.options.getString("tytul", true)}`)
+          .setTitle(`📢  ${interaction.options.getString("tytul", true).toUpperCase()}`)
           .setDescription(interaction.options.getString("wiadomosc", true))
-          .setColor(Colors.DarkBlue)
+          .setColor(Colors.Red)
           .setFooter({ text: `Ważne informacje  •  ${interaction.guild.name}` })
           .setTimestamp();
-        await channel.send({ embeds: [embed] });
+        if (image) {
+          embed.setImage(`attachment://${image.name}`);
+        }
+
+        const buttons = [
+          new ButtonBuilder()
+            .setLabel("Zobacz kanał")
+            .setEmoji("🔔")
+            .setStyle(ButtonStyle.Link)
+            .setURL(
+              `https://discord.com/channels/${interaction.guildId}/${channel.id}`
+            ),
+        ];
+        if (link) {
+          buttons.unshift(
+            new ButtonBuilder()
+              .setLabel("Otwórz link")
+              .setEmoji("🔗")
+              .setStyle(ButtonStyle.Link)
+              .setURL(link)
+          );
+        }
+
+        await channel.send({
+          content: "@everyone",
+          embeds: [embed],
+          files: image ? [image] : [],
+          components: [
+            new ActionRowBuilder().addComponents(...buttons),
+          ],
+          allowedMentions: { parse: ["everyone"] },
+        });
         await interaction.reply({
           content: `Ogłoszenie opublikowano na kanale ${channel}.`,
           flags: MessageFlags.Ephemeral,
