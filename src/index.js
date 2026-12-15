@@ -89,6 +89,15 @@ function suspiciousLinkReason(value) {
   return null;
 }
 
+function isTikTokLink(value) {
+  try {
+    const hostname = new URL(value).hostname.toLowerCase();
+    return hostname === "tiktok.com" || hostname.endsWith(".tiktok.com");
+  } catch {
+    return false;
+  }
+}
+
 function compactDescription(description) {
   return description
     .replace(/\r\n?/g, "\n")
@@ -674,33 +683,17 @@ client.on("interactionCreate", async (interaction) => {
           });
           return;
         }
-        const image = interaction.options.getAttachment("zdjecie");
-        if (
-          image &&
-          image.contentType &&
-          !image.contentType.startsWith("image/")
-        ) {
-          await interaction.reply({
-            content: "Zdjęcie musi być plikiem graficznym.",
-            flags: MessageFlags.Ephemeral,
-          });
-          return;
-        }
-
+        const isTikTok = link ? isTikTokLink(link) : false;
         const embed = new EmbedBuilder()
           .setAuthor({
             name: "BEAMBESTLEAKS  •  POWIADOMIENIE",
             iconURL: client.user.displayAvatarURL(),
           })
-          .setTitle(`📢  ${interaction.options.getString("tytul", true).toUpperCase()}`)
+          .setTitle("📢  POWIADOMIENIE")
           .setDescription(interaction.options.getString("wiadomosc", true))
           .setColor(Colors.Red)
           .setFooter({ text: `Ważne informacje  •  ${interaction.guild.name}` })
           .setTimestamp();
-        if (image) {
-          embed.setImage(`attachment://${image.name}`);
-        }
-
         const buttons = [
           new ButtonBuilder()
             .setLabel("Zobacz kanał")
@@ -720,10 +713,14 @@ client.on("interactionCreate", async (interaction) => {
           );
         }
 
+        const message = interaction.options.getString("wiadomosc", true);
         await channel.send({
-          content: link ? `@everyone\n${link}` : "@everyone",
-          embeds: [embed],
-          files: image ? [image] : [],
+          content: isTikTok
+            ? `@everyone\n**POWIADOMIENIE**\n${message}\n${link}`
+            : link
+              ? `@everyone\n${link}`
+              : "@everyone",
+          embeds: isTikTok ? [] : [embed],
           components: [
             new ActionRowBuilder().addComponents(...buttons),
           ],

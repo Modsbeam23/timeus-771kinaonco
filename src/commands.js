@@ -46,21 +46,12 @@ export const commands = [
     .setDescription("Opublikuj ładne ogłoszenie")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
     .addStringOption((option) =>
-      option.setName("tytul").setDescription("Tytuł ogłoszenia").setRequired(true)
-    )
-    .addStringOption((option) =>
       option.setName("wiadomosc").setDescription("Treść ogłoszenia").setRequired(true)
     )
     .addStringOption((option) =>
       option
         .setName("link")
         .setDescription("Link otwierany przyciskiem")
-        .setRequired(false)
-    )
-    .addAttachmentOption((option) =>
-      option
-        .setName("zdjecie")
-        .setDescription("Zdjęcie do ogłoszenia")
         .setRequired(false)
     ),
 
