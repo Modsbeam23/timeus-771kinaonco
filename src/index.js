@@ -721,7 +721,7 @@ client.on("interactionCreate", async (interaction) => {
         }
 
         await channel.send({
-          content: "@everyone",
+          content: link ? `@everyone\n${link}` : "@everyone",
           embeds: [embed],
           files: image ? [image] : [],
           components: [
